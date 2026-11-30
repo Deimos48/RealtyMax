@@ -1,6 +1,7 @@
 ﻿.search-panel {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: minmax(150px, 1.15fr) repeat(3, minmax(0, 1fr)) auto;
+  align-items: end;
   gap: 16px;
   padding: 24px;
   background: var(--surface);
@@ -15,7 +16,8 @@
   font-weight: 700;
 }
 
-.field select {
+.field select,
+.field input {
   width: 100%;
   min-height: 44px;
   padding: 9px 12px;
@@ -32,7 +34,7 @@
   gap: 10px;
 }
 
-@media (max-width: 920px) {
+@media (max-width: 1100px) {
   .search-panel { grid-template-columns: 1fr 1fr; }
   .search-actions { grid-column: 1 / -1; }
 }

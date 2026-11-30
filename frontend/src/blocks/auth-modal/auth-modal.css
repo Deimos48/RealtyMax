@@ -167,9 +167,18 @@
   width: 32px;
   height: 32px;
   border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.header-user span {
+  max-width: 160px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 @media (max-width: 520px) {
+  .header-user span { max-width: 90px; }
   .auth-modal__body {
     padding: 26px 20px;
   }

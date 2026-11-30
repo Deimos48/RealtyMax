@@ -1,10 +1,3 @@
-import { demoProperties } from "../../data/demoProperties.js";
-
-// Каталог подключим к Property Service на следующем этапе.
-export const getCatalogData = async () => ({
-  properties: demoProperties,
-});
-
 export class ApiError extends Error {
   constructor(message, status) {
     super(message);
@@ -15,7 +8,7 @@ export class ApiError extends Error {
 const request = async (path, { method = "GET", body } = {}) => {
   let response;
   try {
-    response = await fetch("/api/users" + path, {
+    response = await fetch(path, {
       method,
       credentials: "same-origin",
       headers: body === undefined ? {} : { "Content-Type": "application/json" },
@@ -44,16 +37,38 @@ const request = async (path, { method = "GET", body } = {}) => {
 };
 
 export const loginUser = (body) =>
-  request("/login", { method: "POST", body }).then((data) => data.user);
+  request("/api/users/login", { method: "POST", body }).then((data) => data.user);
 
 export const registerUser = (body) =>
-  request("/register", { method: "POST", body }).then((data) => data.user);
+  request("/api/users/register", { method: "POST", body }).then((data) => data.user);
 
 export const getCurrentUser = () =>
-  request("/me").then((data) => data.user);
+  request("/api/users/me").then((data) => data.user);
 
 export const updateUserProfile = (body) =>
-  request("/me", { method: "PATCH", body }).then((data) => data.user);
+  request("/api/users/me", { method: "PATCH", body }).then((data) => data.user);
 
 export const logoutUser = () =>
-  request("/logout", { method: "POST", body: {} });
+  request("/api/users/logout", { method: "POST", body: {} });
+
+export const getCatalogData = (filters = {}) => {
+  const params = new URLSearchParams();
+  for (const [name, value] of Object.entries(filters)) {
+    if (value !== undefined && value !== null && value !== "") params.set(name, String(value));
+  }
+  const query = params.toString();
+  return request("/api/properties" + (query ? "?" + query : ""));
+};
+
+export const getPropertyById = (id) =>
+  request("/api/properties/" + encodeURIComponent(id)).then((data) => data.property);
+
+export const getMyProperties = () =>
+  request("/api/properties/my").then((data) => data.properties);
+
+export const createProperty = (body) =>
+  request("/api/properties", { method: "POST", body }).then((data) => data.property);
+
+export const updateProperty = (id, body) =>
+  request("/api/properties/" + encodeURIComponent(id), { method: "PATCH", body })
+    .then((data) => data.property);

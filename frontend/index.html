@@ -23,6 +23,7 @@
 
         <nav class="main-nav" aria-label="Основная навигация">
           <a href="#properties">Объекты</a>
+          <a href="#my-properties" id="my-properties-link" hidden>Мои объявления</a>
           <a href="#about">О сервисе</a>
           <a href="#how-it-works">Как арендовать</a>
         </nav>
@@ -42,6 +43,10 @@
           </div>
 
           <form class="search-panel" id="search-form">
+            <div class="field">
+              <label for="property-location">Город или район</label>
+              <input id="property-location" name="location" type="search" maxlength="160" placeholder="Например, Сокол">
+            </div>
             <div class="field">
               <label for="property-type">Тип недвижимости</label>
               <select id="property-type" name="type">
@@ -110,15 +115,32 @@
         <div class="container">
           <div class="section-heading">
             <h2>Каталог недвижимости</h2>
-            <p>Демонстрационные объявления об аренде жилья</p>
+            <p>Актуальные предложения об аренде жилья и демонстрационный каталог</p>
           </div>
 
+          <p class="catalog-notice" id="catalog-notice" role="status" hidden></p>
           <div class="property-grid" id="property-list"></div>
           <p class="empty-state" id="empty-state" hidden>По выбранным фильтрам ничего не найдено.</p>
 
-          <div class="centered">
-            <button class="button button-primary button-large" type="button" id="show-all">Показать все объекты</button>
+          <div class="centered catalog-actions">
+            <button class="button button-primary button-large" type="button" id="load-more" hidden>Показать ещё</button>
+            <button class="button button-muted button-large" type="button" id="show-all">Показать все объекты</button>
           </div>
+        </div>
+      </section>
+
+      <section class="section" id="my-properties" hidden>
+        <div class="container">
+          <div class="owner-heading">
+            <div>
+              <h2>Мои объявления</h2>
+              <p>Размещайте жильё и управляйте его публикацией.</p>
+            </div>
+            <button class="button button-primary" type="button" id="new-property">Добавить объявление</button>
+          </div>
+          <p class="catalog-notice" id="owner-notice" role="status" hidden></p>
+          <div class="property-grid" id="owner-property-list"></div>
+          <p class="empty-state" id="owner-empty" hidden>У вас пока нет объявлений.</p>
         </div>
       </section>
 
@@ -132,8 +154,9 @@
             </p>
             <ul class="check-list">
               <li>Просмотр характеристик и стоимости аренды</li>
-              <li>Подбор предложений по типу, цене и количеству комнат</li>
+              <li>Поиск по городу, району, типу, цене и количеству комнат</li>
               <li>Регистрация и личный профиль пользователя</li>
+              <li>Размещение и редактирование объявлений арендодателями</li>
             </ul>
           </div>
 

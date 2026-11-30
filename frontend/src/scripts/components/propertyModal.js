@@ -52,7 +52,7 @@ export const createPropertyModal = (property) => {
           <ul></ul>
         </section>
 
-        <p class="modal__availability-note">Подача заявок будет доступна после подключения серверной части.</p>
+        <p class="modal__availability-note"></p>
         <div class="modal__actions">
           <button class="button button-primary button-disabled" type="button" disabled>Подать заявку на аренду</button>
           <button class="button modal__secondary-button" type="button" data-property-modal-close>Закрыть</button>
@@ -64,6 +64,12 @@ export const createPropertyModal = (property) => {
   const image = modal.querySelector("img");
   image.src = property.image || "/images/property-placeholder.svg";
   image.alt = property.title;
+  image.addEventListener("error", () => {
+    image.src = "/images/property-placeholder.svg";
+  }, { once: true });
+  modal.querySelector(".modal__availability-note").textContent = property.isDemo
+    ? "Это демонстрационное объявление без арендодателя."
+    : "Подача заявок будет доступна после подключения Rental Service.";
 
   const fields = {
     type: property.type,
@@ -85,6 +91,7 @@ export const createPropertyModal = (property) => {
   }
 
   const benefitsList = modal.querySelector(".modal__benefits ul");
+  modal.querySelector(".modal__benefits").hidden = !property.benefits?.length;
   for (const benefit of property.benefits || []) {
     const item = document.createElement("li");
     item.textContent = benefit;
@@ -94,9 +101,7 @@ export const createPropertyModal = (property) => {
   return modal;
 };
 
-export const openPropertyModal = ({ propertyId, properties, onBeforeOpen }) => {
-  const property = properties.find((item) => item.id === Number(propertyId));
-
+export const openPropertyModal = ({ property, onBeforeOpen }) => {
   if (!property) {
     return null;
   }

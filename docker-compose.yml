@@ -5,18 +5,47 @@ services:
       POSTGRES_USER: realtymax_admin
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Create .env with node scripts/init-env.mjs}
       POSTGRES_DB: postgres
-      USER_DB_PASSWORD: ${USER_DB_PASSWORD:?Create .env with node scripts/init-env.mjs}
     volumes:
       - pg-data:/var/lib/postgresql/data
-      - ./database/init:/docker-entrypoint-initdb.d:ro
     networks:
       - app-net
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $${POSTGRES_USER} -d users_db"]
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $${POSTGRES_USER} -d postgres"]
       interval: 5s
       timeout: 3s
       retries: 12
       start_period: 10s
+    restart: unless-stopped
+
+  database-init:
+    image: postgres:16-alpine
+    environment:
+      PGHOST: postgres
+      POSTGRES_USER: realtymax_admin
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Run node scripts/init-env.mjs}
+      USER_DB_PASSWORD: ${USER_DB_PASSWORD:?Run node scripts/init-env.mjs}
+      PROPERTY_DB_PASSWORD: ${PROPERTY_DB_PASSWORD:?Run node scripts/init-env.mjs}
+    volumes:
+      - ./database/init:/init:ro
+    entrypoint: ["/bin/sh", "-ec"]
+    command: ["sh /init/01-users.sh && sh /init/02-properties.sh"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - app-net
+    restart: "no"
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "64mb", "--maxmemory-policy", "allkeys-lru"]
+    networks:
+      - app-net
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
     restart: unless-stopped
 
   user-service:
@@ -31,12 +60,39 @@ services:
       JWT_SECRET: ${JWT_SECRET:?Create .env with node scripts/init-env.mjs}
       COOKIE_SECURE: ${COOKIE_SECURE:-false}
     depends_on:
-      postgres:
-        condition: service_healthy
+      database-init:
+        condition: service_completed_successfully
     networks:
       - app-net
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4001/api/users/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 5s
+    restart: unless-stopped
+
+  property-service:
+    build: ./services/property-service
+    environment:
+      PORT: "4002"
+      DB_HOST: postgres
+      DB_PORT: "5432"
+      DB_NAME: properties_db
+      DB_USER: properties_app
+      DB_PASSWORD: ${PROPERTY_DB_PASSWORD:?Run node scripts/init-env.mjs}
+      JWT_SECRET: ${JWT_SECRET:?Run node scripts/init-env.mjs}
+      REDIS_URL: redis://redis:6379
+      CACHE_TTL_SECONDS: "60"
+    depends_on:
+      database-init:
+        condition: service_completed_successfully
+      redis:
+        condition: service_started
+    networks:
+      - app-net
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4002/api/properties/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
       interval: 5s
       timeout: 5s
       retries: 12
@@ -51,6 +107,8 @@ services:
       - "127.0.0.1:${HTTP_PORT:-8080}:80"
     depends_on:
       user-service:
+        condition: service_healthy
+      property-service:
         condition: service_healthy
     networks:
       - app-net

@@ -1,50 +1,40 @@
-const matchesPrice = (property, range) => {
-  if (range === "low") {
-    return property.monthlyRent < 50000;
+// Преобразуем значения формы в параметры серверного поиска, а не фильтруем массив в браузере.
+export function buildSearchFilters({ type = "all", price = "all", rooms = "all", location = "" } = {}) {
+  const filters = {};
+  if (type !== "all") filters.type = type;
+  if (location.trim()) filters.location = location.trim();
+  if (price === "low") filters.maxRent = 49999;
+  if (price === "medium") {
+    filters.minRent = 50000;
+    filters.maxRent = 100000;
   }
+  if (price === "high") filters.minRent = 100001;
+  if (rooms === "3") filters.minRooms = 3;
+  else if (rooms !== "all") filters.rooms = Number(rooms);
+  return filters;
+}
 
-  if (range === "medium") {
-    return property.monthlyRent >= 50000 && property.monthlyRent <= 100000;
-  }
+export const getSearchFilters = (formElement) =>
+  buildSearchFilters(Object.fromEntries(new FormData(formElement)));
 
-  if (range === "high") {
-    return property.monthlyRent > 100000;
-  }
-
-  return true;
-};
-
-export const filterProperties = (properties, { type = "all", price = "all", rooms = "all" } = {}) =>
-  properties.filter((property) => {
-    const typeMatch = type === "all" || property.type === type;
-    const priceMatch = matchesPrice(property, price);
-    const roomsMatch =
-      rooms === "all" ||
-      (rooms === "3" ? property.rooms >= 3 : property.rooms === Number(rooms));
-
-    return typeMatch && priceMatch && roomsMatch;
-  });
-
-export const getFilteredProperties = (properties, formElement) =>
-  filterProperties(properties, Object.fromEntries(new FormData(formElement)));
-
-export const setSearchListeners = ({ formElement, showAllButton, properties, renderItems }) => {
-  const applyFilters = () => renderItems(getFilteredProperties(properties, formElement));
+export const setSearchListeners = ({ formElement, showAllButton, onSearch }) => {
+  const applyFilters = () => onSearch(getSearchFilters(formElement));
 
   formElement.addEventListener("submit", (event) => {
     event.preventDefault();
     applyFilters();
   });
 
-  formElement.addEventListener("change", applyFilters);
+  formElement.addEventListener("change", (event) => {
+    if (event.target.tagName === "SELECT") applyFilters();
+  });
 
   formElement.addEventListener("reset", () => {
-    window.setTimeout(() => renderItems(properties), 0);
+    window.setTimeout(applyFilters, 0);
   });
 
   showAllButton.addEventListener("click", () => {
     formElement.reset();
-    renderItems(properties);
     document.querySelector("#properties").scrollIntoView({ behavior: "smooth", block: "start" });
   });
 };

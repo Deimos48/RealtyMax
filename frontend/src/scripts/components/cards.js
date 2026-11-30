@@ -11,6 +11,7 @@ export const createPropertyCard = (property) => {
     <div class="property-body">
       <h3 data-field="title"></h3>
       <p class="property-location" data-field="location"></p>
+      <p class="property-demo" hidden>Демонстрационное объявление</p>
       <div class="property-meta">
         <span data-field="rooms"></span>
         <span data-field="bathrooms"></span>
@@ -26,6 +27,10 @@ export const createPropertyCard = (property) => {
   const image = card.querySelector("img");
   image.src = property.image || "/images/property-placeholder.svg";
   image.alt = property.title;
+  image.addEventListener("error", () => {
+    image.src = "/images/property-placeholder.svg";
+  }, { once: true });
+  card.querySelector(".property-demo").hidden = !property.isDemo;
 
   const fields = {
     type: property.type,
@@ -60,7 +65,7 @@ export const setPropertyCardListeners = (propertyListElement, onDetailsClick) =>
     const detailsButton = event.target.closest("[data-property-id]");
 
     if (detailsButton) {
-      onDetailsClick(detailsButton.dataset.propertyId);
+      onDetailsClick(detailsButton.dataset.propertyId, detailsButton);
     }
   });
 };

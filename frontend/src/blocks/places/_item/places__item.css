@@ -39,6 +39,7 @@
   min-height: 54px;
   margin: 0 0 8px;
   font-size: 1.15rem;
+  overflow-wrap: anywhere;
 }
 
 .property-location,
@@ -47,6 +48,13 @@
 .property-location {
   margin: 0 0 12px;
   font-size: 0.95rem;
+  overflow-wrap: anywhere;
+}
+
+.property-demo {
+  margin: 0 0 12px;
+  color: var(--muted);
+  font-size: 0.82rem;
 }
 
 .property-meta {

@@ -1,7 +1,6 @@
 #!/bin/sh
 
-# PostgreSQL запускает init-скрипты при создании нового тома.
-# Скрипт также допускает ручной повторный запуск без удаления базы.
+# Инициализация базы User Service. Повторный запуск не удаляет данные.
 (
     set -eu
     PGPASSWORD="$POSTGRES_PASSWORD" psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname postgres --set=user_db_password="$USER_DB_PASSWORD" <<'SQL'

@@ -1,69 +1,48 @@
-import { getCatalogData, loginUser, registerUser, getCurrentUser, updateUserProfile, logoutUser } from "./components/api.js";
+import {
+  getCatalogData, getPropertyById, getMyProperties, createProperty, updateProperty,
+  loginUser, registerUser, getCurrentUser, updateUserProfile, logoutUser,
+} from "./components/api.js";
 import { renderProperties, setPropertyCardListeners } from "./components/cards.js";
 import { setSearchListeners } from "./components/search.js";
 import { closePropertyModal, openPropertyModal } from "./components/propertyModal.js";
 import { closeAuthModal, openAuthModal } from "./components/authModal.js";
 import { closeProfileModal, openProfileModal } from "./components/profileModal.js";
 import { setNavigationListeners } from "./components/navigation.js";
+import { renderOwnerProperties, setOwnerPropertyListeners } from "./components/propertyManagement.js";
+import { closePropertyFormModal, openPropertyFormModal } from "./components/propertyFormModal.js";
 
 const propertyList = document.querySelector("#property-list");
 const emptyState = document.querySelector("#empty-state");
+const catalogNotice = document.querySelector("#catalog-notice");
 const searchForm = document.querySelector("#search-form");
 const showAllButton = document.querySelector("#show-all");
+const loadMoreButton = document.querySelector("#load-more");
 const navToggle = document.querySelector(".nav-toggle");
 const mainNav = document.querySelector(".main-nav");
 const authOpenButton = document.querySelector("#auth-open-button");
 
+const ownerPanel = document.querySelector("#my-properties");
+const ownerLink = document.querySelector("#my-properties-link");
+const ownerList = document.querySelector("#owner-property-list");
+const ownerEmpty = document.querySelector("#owner-empty");
+const ownerNotice = document.querySelector("#owner-notice");
+const newPropertyButton = document.querySelector("#new-property");
+
 let activePropertyModal = null;
-let currentProperties = [];
 let currentUser = null;
+let currentProperties = [];
+let currentFilters = {};
+let nextOffset = null;
+let ownerProperties = [];
+let catalogRequest = 0;
+let detailRequest = 0;
+let ownerRequest = 0;
 
-const renderItems = (items) => renderProperties(propertyList, emptyState, items);
-
-const showCatalogMessage = (message) => {
-  propertyList.replaceChildren();
-  emptyState.hidden = false;
-  emptyState.textContent = message;
-};
-
-const saveUser = (user) => {
-  currentUser = user;
-  renderHeaderUser(user);
-};
-
-const clearUser = () => {
-  currentUser = null;
-  renderAuthButton();
-};
-
-const initializeUser = async () => {
-  try {
-    saveUser(await getCurrentUser());
-  } catch (error) {
-    clearUser();
-    if (error.status !== 401) {
-      console.warn("Не удалось восстановить сессию.", error.message);
-    }
-  }
-};
-
-const closeActivePropertyModal = () => {
-  activePropertyModal = closePropertyModal(activePropertyModal);
-};
-
-const closeAllModals = () => {
-  closeActivePropertyModal();
-  closeAuthModal();
-  closeProfileModal();
-};
-
-const openDetailsModal = (propertyId) => {
-  activePropertyModal = openPropertyModal({
-    propertyId,
-    properties: currentProperties,
-    onBeforeOpen: closeAllModals,
-  });
-};
+function showNotice(element, message = "", kind = "info") {
+  element.textContent = message;
+  element.dataset.kind = kind;
+  element.hidden = !message;
+}
 
 function renderAuthButton() {
   authOpenButton.classList.add("button", "button-primary");
@@ -79,6 +58,9 @@ function renderHeaderUser(user) {
   const avatar = document.createElement("img");
   avatar.src = user.avatar || "/images/avatar-placeholder.svg";
   avatar.alt = "";
+  avatar.addEventListener("error", () => {
+    avatar.src = "/images/avatar-placeholder.svg";
+  }, { once: true });
   const name = document.createElement("span");
   name.textContent = user.name;
 
@@ -86,19 +68,217 @@ function renderHeaderUser(user) {
   authOpenButton.setAttribute("aria-label", "Открыть профиль " + user.name);
 }
 
+function resetOwnerPanel() {
+  ownerRequest++;
+  ownerProperties = [];
+  ownerPanel.hidden = true;
+  ownerLink.hidden = true;
+  ownerList.replaceChildren();
+  ownerEmpty.hidden = true;
+  showNotice(ownerNotice);
+}
+
+function saveUser(user) {
+  const previousId = currentUser?.id;
+  const previousRole = currentUser?.role;
+  currentUser = user;
+  renderHeaderUser(user);
+
+  if (user.role === "landlord") {
+    ownerPanel.hidden = false;
+    ownerLink.hidden = false;
+    if (previousId !== user.id || previousRole !== user.role) {
+      showNotice(ownerNotice);
+      void loadOwnerProperties();
+    }
+  } else {
+    resetOwnerPanel();
+  }
+}
+
+function clearUser() {
+  currentUser = null;
+  renderAuthButton();
+  resetOwnerPanel();
+  closePropertyFormModal();
+}
+
+async function initializeUser() {
+  try {
+    saveUser(await getCurrentUser());
+  } catch (error) {
+    clearUser();
+    if (error.status !== 401) console.warn("Не удалось восстановить сессию.", error.message);
+  }
+}
+
+function closeActivePropertyModal() {
+  activePropertyModal = closePropertyModal(activePropertyModal);
+}
+
+function closeAllModals() {
+  detailRequest++;
+  closeActivePropertyModal();
+  closeAuthModal();
+  closeProfileModal();
+  closePropertyFormModal();
+}
+
+function hasPendingModal() {
+  return Boolean(document.querySelector(".modal[data-pending='true']"));
+}
+
+function showCatalogMessage(message) {
+  propertyList.replaceChildren();
+  emptyState.hidden = false;
+  emptyState.textContent = message;
+  loadMoreButton.hidden = true;
+}
+
+async function loadCatalog(filters = {}, { append = false } = {}) {
+  const offset = append ? nextOffset : 0;
+  if (append && offset === null) return;
+
+  const requestId = ++catalogRequest;
+  if (!append) {
+    detailRequest++;
+    currentFilters = { ...filters };
+    currentProperties = [];
+    nextOffset = null;
+    showCatalogMessage("Загружаем предложения...");
+  }
+  loadMoreButton.disabled = true;
+  showNotice(catalogNotice);
+
+  try {
+    const data = await getCatalogData({ ...filters, offset });
+    if (requestId !== catalogRequest) return;
+    if (!Array.isArray(data.properties) ||
+        (data.nextOffset !== null && (!Number.isInteger(data.nextOffset) || data.nextOffset <= offset))) {
+      throw new Error("Получен неожиданный ответ каталога.");
+    }
+
+    if (append) {
+      const items = new Map(currentProperties.map((item) => [item.id, item]));
+      for (const item of data.properties) items.set(item.id, item);
+      currentProperties = [...items.values()];
+    } else {
+      currentProperties = data.properties;
+    }
+    nextOffset = data.nextOffset;
+    renderProperties(propertyList, emptyState, currentProperties);
+    loadMoreButton.hidden = nextOffset === null;
+  } catch (error) {
+    if (requestId !== catalogRequest) return;
+    if (append) {
+      showNotice(catalogNotice, error.message, "error");
+    } else {
+      showCatalogMessage("Не удалось загрузить каталог. " + error.message);
+    }
+  } finally {
+    if (requestId === catalogRequest) loadMoreButton.disabled = false;
+  }
+}
+
+async function openDetailsModal(propertyId, button) {
+  const requestId = ++detailRequest;
+  button.disabled = true;
+  showNotice(catalogNotice);
+
+  try {
+    const property = await getPropertyById(propertyId);
+    if (requestId !== detailRequest || hasPendingModal()) return;
+    closeAllModals();
+    activePropertyModal = openPropertyModal({ property });
+  } catch (error) {
+    if (requestId === detailRequest) {
+      showNotice(catalogNotice, error.message, "error");
+      catalogNotice.scrollIntoView({ block: "nearest" });
+    }
+  } finally {
+    button.disabled = false;
+  }
+}
+
+async function loadOwnerProperties() {
+  if (currentUser?.role !== "landlord") return;
+  const requestId = ++ownerRequest;
+  ownerList.replaceChildren();
+  ownerEmpty.hidden = false;
+  ownerEmpty.textContent = "Загружаем ваши объявления...";
+
+  try {
+    const properties = await getMyProperties();
+    if (requestId !== ownerRequest || currentUser?.role !== "landlord") return;
+    if (!Array.isArray(properties)) throw new Error("Получен неожиданный ответ сервера.");
+    ownerProperties = properties;
+    renderOwnerProperties(ownerList, ownerEmpty, ownerProperties);
+  } catch (error) {
+    if (requestId !== ownerRequest) return;
+    if (error.status === 401) {
+      clearUser();
+      return;
+    }
+    ownerEmpty.textContent = "Не удалось загрузить объявления. " + error.message;
+  }
+}
+
+function refreshAfterMutation(message) {
+  showNotice(ownerNotice, message, "success");
+  void loadOwnerProperties();
+  void loadCatalog(currentFilters);
+}
+
+function openOwnerForm(property = null) {
+  if (currentUser?.role !== "landlord" || hasPendingModal()) return;
+  openPropertyFormModal({
+    property,
+    onBeforeOpen: closeAllModals,
+    onSave: async (payload) => {
+      try {
+        if (property) {
+          await updateProperty(property.id, payload);
+          refreshAfterMutation("Изменения объявления сохранены.");
+        } else {
+          await createProperty(payload);
+          refreshAfterMutation("Объявление опубликовано.");
+        }
+      } catch (error) {
+        if (error.status === 401) clearUser();
+        throw error;
+      }
+    },
+  });
+}
+
+async function togglePublication(propertyId, button) {
+  const property = ownerProperties.find((item) => item.id === propertyId);
+  if (!property || currentUser?.role !== "landlord") return;
+  const status = property.status === "published" ? "archived" : "published";
+  button.disabled = true;
+  showNotice(ownerNotice);
+  try {
+    await updateProperty(propertyId, { status });
+    refreshAfterMutation(status === "published" ? "Объявление опубликовано." : "Объявление снято с публикации.");
+  } catch (error) {
+    if (error.status === 401) clearUser();
+    else showNotice(ownerNotice, error.message, "error");
+  } finally {
+    button.disabled = false;
+  }
+}
+
 const processAuthRequest = ({ mode, user }) =>
   mode === "register" ? registerUser(user) : loginUser(user);
 
-const openCurrentUserProfile = () => {
+function openCurrentUserProfile() {
   openProfileModal({
     user: currentUser,
     onSave: async (updatedUser) => {
       try {
         saveUser(await updateUserProfile(updatedUser));
       } catch (error) {
-        if (error.status === 401) {
-          clearUser();
-        }
+        if (error.status === 401) clearUser();
         throw error;
       }
     },
@@ -108,41 +288,23 @@ const openCurrentUserProfile = () => {
     },
     onBeforeOpen: closeAllModals,
   });
-};
+}
 
-const initializeCatalog = async () => {
-  showCatalogMessage("Загружаем предложения...");
-
-  try {
-    const catalogData = await getCatalogData();
-    currentProperties = catalogData.properties || [];
-    renderItems(currentProperties);
-  } catch (error) {
-    console.error("Не удалось загрузить каталог.", error);
-    showCatalogMessage("Не удалось загрузить каталог.");
-    return;
-  }
-
-  setSearchListeners({
-    formElement: searchForm,
-    showAllButton,
-    properties: currentProperties,
-    renderItems,
-  });
-};
-
-renderAuthButton();
-// Не задерживаем отображение каталога при восстановлении серверной сессии.
-authOpenButton.disabled = true;
-const userInitialization = initializeUser().finally(() => {
-  authOpenButton.disabled = false;
-});
-await initializeCatalog();
-
+setSearchListeners({ formElement: searchForm, showAllButton, onSearch: loadCatalog });
 setPropertyCardListeners(propertyList, openDetailsModal);
 setNavigationListeners(navToggle, mainNav);
+setOwnerPropertyListeners(ownerList, {
+  onEdit: (id) => {
+    const property = ownerProperties.find((item) => item.id === id);
+    if (property) openOwnerForm(property);
+  },
+  onToggle: togglePublication,
+});
+newPropertyButton.addEventListener("click", () => openOwnerForm());
+loadMoreButton.addEventListener("click", () => loadCatalog(currentFilters, { append: true }));
 
 authOpenButton.addEventListener("click", () => {
+  if (hasPendingModal()) return;
   if (currentUser) {
     openCurrentUserProfile();
     return;
@@ -157,15 +319,14 @@ authOpenButton.addEventListener("click", () => {
 });
 
 document.addEventListener("click", (event) => {
-  if (event.target.closest("[data-property-modal-close]")) {
-    closeActivePropertyModal();
-  }
+  if (event.target.closest("[data-property-modal-close]")) closeActivePropertyModal();
 });
 
 document.addEventListener("keydown", (event) => {
-  if (event.key === "Escape") {
-    closeAllModals();
-  }
+  if (event.key === "Escape") closeAllModals();
 });
 
-await userInitialization;
+renderAuthButton();
+authOpenButton.disabled = true;
+void initializeUser().finally(() => { authOpenButton.disabled = false; });
+void loadCatalog();
