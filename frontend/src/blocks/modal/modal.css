@@ -1,0 +1,231 @@
+﻿.modal {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: none;
+  overflow-y: auto;
+  padding: 24px;
+}
+
+.modal.is-open {
+  display: grid;
+  place-items: center;
+}
+
+.modal__overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.58);
+}
+
+.modal__content {
+  position: relative;
+  z-index: 1;
+  width: min(100%, 920px);
+  max-height: min(90vh, 920px);
+  overflow-y: auto;
+  background: var(--surface);
+  border-radius: 16px;
+  box-shadow: 0 24px 70px rgba(15, 23, 42, 0.32);
+}
+
+.modal__close {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border: 0;
+  border-radius: 50%;
+  background: #fff;
+  color: #475569;
+  cursor: pointer;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.2);
+}
+
+.modal__image {
+  position: relative;
+  height: 360px;
+  overflow: hidden;
+  border-radius: 16px 16px 0 0;
+}
+
+.modal__image img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.modal__body {
+  padding: 32px;
+}
+
+.modal__top {
+  display: flex;
+  justify-content: space-between;
+  gap: 24px;
+  margin-bottom: 28px;
+}
+
+.modal__title {
+  margin: 0 0 8px;
+  font-size: clamp(1.8rem, 4vw, 2.5rem);
+  line-height: 1.15;
+}
+
+.modal__location,
+.modal__price-caption,
+.modal__text,
+.modal__detail-label {
+  color: var(--muted);
+}
+
+.modal__price {
+  color: var(--primary);
+  font-size: clamp(1.6rem, 3vw, 2.3rem);
+  font-weight: 800;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.modal__price-caption {
+  margin-top: 4px;
+  text-align: right;
+  font-size: 0.9rem;
+}
+
+.modal__stats,
+.modal__details {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 16px;
+  margin-bottom: 30px;
+}
+
+.modal__stat,
+.modal__detail {
+  padding: 18px;
+  text-align: center;
+  background: #f8fafc;
+  border-radius: var(--radius);
+}
+
+.modal__stat strong {
+  display: block;
+  color: var(--text);
+  font-size: 1.8rem;
+}
+
+.modal__section {
+  margin-bottom: 30px;
+}
+
+.modal__section h3,
+.modal__benefits h3 {
+  margin: 0 0 12px;
+  font-size: 1.25rem;
+}
+
+.modal__details {
+  grid-template-columns: repeat(2, 1fr);
+}
+
+.modal__detail {
+  text-align: left;
+}
+
+.modal__detail-value {
+  font-weight: 700;
+}
+
+.modal__benefits {
+  padding: 22px;
+  margin-bottom: 24px;
+  background: var(--surface-soft);
+  border-radius: var(--radius);
+}
+
+.modal__benefits ul {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.modal__benefits li {
+  position: relative;
+  padding-left: 28px;
+  color: #374151;
+}
+
+.modal__benefits li::before {
+  content: "✓";
+  position: absolute;
+  left: 0;
+  top: 1px;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--primary);
+  color: #fff;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.modal__actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+}
+
+.modal__availability-note {
+  margin: 0 0 12px;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.modal__secondary-button {
+  color: var(--primary);
+  background: #fff;
+  border: 2px solid var(--primary);
+}
+
+body.modal-lock {
+  overflow: hidden;
+}
+
+@media (max-width: 720px) {
+  .modal {
+    padding: 12px;
+  }
+
+  .modal__image {
+    height: 260px;
+  }
+
+  .modal__body {
+    padding: 22px;
+  }
+
+  .modal__top,
+  .modal__actions {
+    grid-template-columns: 1fr;
+    display: grid;
+  }
+
+  .modal__price,
+  .modal__price-caption {
+    text-align: left;
+  }
+
+  .modal__stats,
+  .modal__details {
+    grid-template-columns: 1fr;
+  }
+}

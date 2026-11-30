@@ -1,0 +1,203 @@
+﻿<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>RealtyMax — поиск и аренда жилья</title>
+    <link rel="stylesheet" href="src/pages/index.css" />
+    <script type="module" src="src/scripts/index.js"></script>
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="container header-inner">
+        <a class="brand" href="#" aria-label="RealtyMax">
+          <span class="brand-icon" aria-hidden="true">⌂</span>
+          <span>RealtyMax</span>
+        </a>
+
+        <button class="nav-toggle" type="button" aria-label="Открыть меню" aria-expanded="false">
+          <span></span>
+          <span></span>
+          <span></span>
+        </button>
+
+        <nav class="main-nav" aria-label="Основная навигация">
+          <a href="#properties">Объекты</a>
+          <a href="#about">О сервисе</a>
+          <a href="#how-it-works">Как арендовать</a>
+        </nav>
+
+        <div class="header-actions">
+          <button class="button button-primary" type="button" id="auth-open-button">Войти</button>
+        </div>
+      </div>
+    </header>
+
+    <main>
+      <section class="hero">
+        <div class="container">
+          <div class="hero-copy">
+            <h1>Найдите жильё для аренды</h1>
+            <p>Подбирайте квартиры, студии и апартаменты по своим параметрам.</p>
+          </div>
+
+          <form class="search-panel" id="search-form">
+            <div class="field">
+              <label for="property-type">Тип недвижимости</label>
+              <select id="property-type" name="type">
+                <option value="all">Все типы</option>
+                <option value="Квартира">Квартира</option>
+                <option value="Студия">Студия</option>
+                <option value="Пентхаус">Пентхаус</option>
+                <option value="Апартаменты">Апартаменты</option>
+              </select>
+            </div>
+
+            <div class="field">
+              <label for="price-range">Аренда в месяц</label>
+              <select id="price-range" name="price">
+                <option value="all">Любая</option>
+                <option value="low">Меньше 50 000 ₽</option>
+                <option value="medium">50 000–100 000 ₽</option>
+                <option value="high">Более 100 000 ₽</option>
+              </select>
+            </div>
+
+            <div class="field">
+              <label for="rooms">Количество комнат</label>
+              <select id="rooms" name="rooms">
+                <option value="all">Любое</option>
+                <option value="1">1</option>
+                <option value="2">2</option>
+                <option value="3">3+</option>
+              </select>
+            </div>
+
+            <div class="search-actions">
+              <button class="button button-primary" type="submit">Найти</button>
+              <button class="button button-muted" type="reset" aria-label="Сбросить фильтры">Сброс</button>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <section class="features" aria-label="Преимущества">
+        <div class="container feature-grid">
+          <article class="feature">
+            <span class="feature-icon" aria-hidden="true">✓</span>
+            <h2>Удобный поиск</h2>
+            <p>Подбор жилья по нужным параметрам</p>
+          </article>
+          <article class="feature">
+            <span class="feature-icon" aria-hidden="true">▦</span>
+            <h2>Каталог жилья</h2>
+            <p>Квартиры, студии и апартаменты</p>
+          </article>
+          <article class="feature">
+            <span class="feature-icon" aria-hidden="true">↗</span>
+            <h2>Стоимость аренды</h2>
+            <p>Цены указаны за месяц проживания</p>
+          </article>
+          <article class="feature">
+            <span class="feature-icon" aria-hidden="true">👥</span>
+            <h2>Подробные карточки</h2>
+            <p>Характеристики и описание жилья</p>
+          </article>
+        </div>
+      </section>
+
+      <section class="section section-muted" id="properties">
+        <div class="container">
+          <div class="section-heading">
+            <h2>Каталог недвижимости</h2>
+            <p>Демонстрационные объявления об аренде жилья</p>
+          </div>
+
+          <div class="property-grid" id="property-list"></div>
+          <p class="empty-state" id="empty-state" hidden>По выбранным фильтрам ничего не найдено.</p>
+
+          <div class="centered">
+            <button class="button button-primary button-large" type="button" id="show-all">Показать все объекты</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="section" id="about">
+        <div class="container about-layout">
+          <div>
+            <h2>О сервисе RealtyMax</h2>
+            <p>
+              RealtyMax — учебный прототип сервиса для поиска и аренды жилой недвижимости.
+              Он объединяет каталог объектов, подбор объявлений и будущие инструменты взаимодействия арендаторов с арендодателями.
+            </p>
+            <ul class="check-list">
+              <li>Просмотр характеристик и стоимости аренды</li>
+              <li>Подбор предложений по типу, цене и количеству комнат</li>
+              <li>Планируемые личный кабинет и подача заявок на аренду</li>
+            </ul>
+          </div>
+
+          <div class="stats-grid" aria-label="Возможности сервиса">
+            <div class="stat"><strong>01</strong><span>Каталог</span></div>
+            <div class="stat"><strong>02</strong><span>Подбор жилья</span></div>
+            <div class="stat"><strong>03</strong><span>Личный кабинет</span></div>
+            <div class="stat"><strong>04</strong><span>Заявки на аренду</span></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="section section-muted" id="how-it-works">
+        <div class="container">
+          <div class="section-heading">
+            <h2>Как арендовать жильё</h2>
+            <p>Планируемый сценарий работы сервиса</p>
+          </div>
+          <div class="contact-grid">
+            <article class="contact-card">
+              <span class="feature-icon" aria-hidden="true">1</span>
+              <h3>Выберите объект</h3>
+              <p>Воспользуйтесь фильтрами и изучите характеристики жилья.</p>
+            </article>
+            <article class="contact-card">
+              <span class="feature-icon" aria-hidden="true">2</span>
+              <h3>Подайте заявку</h3>
+              <p>Войдите в аккаунт арендатора и отправьте заявку на выбранное объявление.</p>
+            </article>
+            <article class="contact-card">
+              <span class="feature-icon" aria-hidden="true">3</span>
+              <h3>Получите ответ</h3>
+              <p>Следите за статусом заявки после рассмотрения арендодателем.</p>
+            </article>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container footer-grid">
+        <div>
+          <a class="brand footer-brand" href="#">
+            <span class="brand-icon" aria-hidden="true">⌂</span>
+            <span>RealtyMax</span>
+          </a>
+          <p>Учебный сервис поиска и аренды жилья</p>
+        </div>
+        <div>
+          <h3>Сервис</h3>
+          <a href="#about">О сервисе</a>
+          <a href="#how-it-works">Как арендовать</a>
+        </div>
+        <div>
+          <h3>Недвижимость</h3>
+          <a href="#properties">Каталог объявлений</a>
+          <a href="#search-form">Поиск жилья</a>
+        </div>
+        <div>
+          <h3>Проект</h3>
+          <p>Прототип клиент-серверного приложения</p>
+        </div>
+      </div>
+      <p class="copyright">© 2026 RealtyMax. Учебный проект.</p>
+    </footer>
+  </body>
+</html>

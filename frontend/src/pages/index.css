@@ -1,0 +1,16 @@
+﻿@import url("../blocks/page/page.css");
+@import url("../blocks/container/container.css");
+@import url("../blocks/brand/brand.css");
+@import url("../blocks/button/button.css");
+@import url("../blocks/header/header.css");
+@import url("../blocks/hero/hero.css");
+@import url("../blocks/search/search.css");
+@import url("../blocks/features/features.css");
+@import url("../blocks/places/places.css");
+@import url("../blocks/places/_item/places__item.css");
+@import url("../blocks/about/about.css");
+@import url("../blocks/contact/contact.css");
+@import url("../blocks/modal/modal.css");
+@import url("../blocks/auth-modal/auth-modal.css");
+@import url("../blocks/profile-modal/profile-modal.css");
+@import url("../blocks/footer/footer.css");

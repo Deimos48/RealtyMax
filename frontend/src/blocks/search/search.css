@@ -1,0 +1,43 @@
+﻿.search-panel {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 16px;
+  padding: 24px;
+  background: var(--surface);
+  border-radius: 12px;
+  box-shadow: var(--shadow);
+}
+
+.field label {
+  display: block;
+  margin-bottom: 8px;
+  color: #374151;
+  font-weight: 700;
+}
+
+.field select {
+  width: 100%;
+  min-height: 44px;
+  padding: 9px 12px;
+  border: 1px solid #cfd8e3;
+  border-radius: var(--radius);
+  color: var(--text);
+  background: #fff;
+}
+
+.search-actions {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: end;
+  gap: 10px;
+}
+
+@media (max-width: 920px) {
+  .search-panel { grid-template-columns: 1fr 1fr; }
+  .search-actions { grid-column: 1 / -1; }
+}
+
+@media (max-width: 640px) {
+  .search-panel,
+  .search-actions { grid-template-columns: 1fr; }
+}

@@ -1,0 +1,27 @@
+﻿.features {
+  padding: 64px 0;
+  background: var(--surface);
+}
+
+.feature-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 24px;
+}
+
+.feature { text-align: center; }
+
+.feature h2 {
+  margin: 16px 0 8px;
+  font-size: 1.15rem;
+}
+
+.feature p { color: var(--muted); }
+
+@media (max-width: 920px) {
+  .feature-grid { grid-template-columns: 1fr 1fr; }
+}
+
+@media (max-width: 640px) {
+  .feature-grid { grid-template-columns: 1fr; }
+}
