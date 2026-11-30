@@ -1,4 +1,4 @@
-import { getCatalogData, loginUser, registerUser, updateUserProfile } from "./components/api.js";
+import { getCatalogData, loginUser, registerUser, getCurrentUser, updateUserProfile, logoutUser } from "./components/api.js";
 import { renderProperties, setPropertyCardListeners } from "./components/cards.js";
 import { setSearchListeners } from "./components/search.js";
 import { closePropertyModal, openPropertyModal } from "./components/propertyModal.js";
@@ -34,6 +34,17 @@ const saveUser = (user) => {
 const clearUser = () => {
   currentUser = null;
   renderAuthButton();
+};
+
+const initializeUser = async () => {
+  try {
+    saveUser(await getCurrentUser());
+  } catch (error) {
+    clearUser();
+    if (error.status !== 401) {
+      console.warn("Не удалось восстановить сессию.", error.message);
+    }
+  }
 };
 
 const closeActivePropertyModal = () => {
@@ -82,10 +93,19 @@ const openCurrentUserProfile = () => {
   openProfileModal({
     user: currentUser,
     onSave: async (updatedUser) => {
-      const result = await updateUserProfile({ ...currentUser, ...updatedUser });
-      saveUser(result);
+      try {
+        saveUser(await updateUserProfile(updatedUser));
+      } catch (error) {
+        if (error.status === 401) {
+          clearUser();
+        }
+        throw error;
+      }
     },
-    onLogout: clearUser,
+    onLogout: async () => {
+      await logoutUser();
+      clearUser();
+    },
     onBeforeOpen: closeAllModals,
   });
 };
@@ -112,6 +132,11 @@ const initializeCatalog = async () => {
 };
 
 renderAuthButton();
+// Не задерживаем отображение каталога при восстановлении серверной сессии.
+authOpenButton.disabled = true;
+const userInitialization = initializeUser().finally(() => {
+  authOpenButton.disabled = false;
+});
 await initializeCatalog();
 
 setPropertyCardListeners(propertyList, openDetailsModal);
@@ -142,3 +167,5 @@ document.addEventListener("keydown", (event) => {
     closeAllModals();
   }
 });
+
+await userInitialization;

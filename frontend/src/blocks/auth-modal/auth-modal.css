@@ -37,15 +37,6 @@
   color: var(--muted);
 }
 
-.auth-modal__notice {
-  margin: 0 0 18px;
-  padding: 10px 12px;
-  border-radius: var(--radius);
-  background: var(--surface-soft);
-  color: #475569;
-  font-size: 0.9rem;
-}
-
 .auth-form {
   display: grid;
   gap: 16px;
@@ -152,8 +143,8 @@
   margin: 0 0 16px;
   padding: 10px 12px;
   border-radius: var(--radius);
-  background: #ecfdf5;
-  color: #047857;
+  background: #fee2e2;
+  color: #b91c1c;
   font-size: 0.92rem;
 }
 
@@ -167,6 +158,9 @@
   gap: 8px;
   color: #374151;
   font-weight: 700;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
 }
 
 .header-user img {

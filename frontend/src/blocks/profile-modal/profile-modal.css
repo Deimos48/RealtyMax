@@ -33,6 +33,13 @@
   color: var(--muted);
 }
 
+.profile-modal__role {
+  margin: 4px 0 0;
+  color: var(--primary);
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+
 .profile-modal__message {
   padding: 10px 12px;
   border-radius: var(--radius);

@@ -23,6 +23,7 @@ const getProfileModalTemplate = () => `
         <div>
           <h2 class="profile-modal__title" id="profile-modal-title">Профиль</h2>
           <p class="profile-modal__email"></p>
+          <p class="profile-modal__role"></p>
         </div>
       </div>
 
@@ -36,7 +37,7 @@ const getProfileModalTemplate = () => `
 
         <div class="profile-form__field">
           <label for="profile-avatar">Ссылка на аватар</label>
-          <input class="profile-form__input" id="profile-avatar" type="url" name="avatar" placeholder="https://...">
+          <input class="profile-form__input" id="profile-avatar" type="url" name="avatar" placeholder="https://..." maxlength="2048">
           <span class="profile-form__error" id="profile-avatar-error"></span>
         </div>
 
@@ -59,6 +60,8 @@ const createProfileModal = (user) => {
 
   modal.querySelector(".profile-modal__avatar").src = user.avatar || "/images/avatar-placeholder.svg";
   modal.querySelector(".profile-modal__email").textContent = user.email;
+  modal.querySelector(".profile-modal__role").textContent =
+    user.role === "landlord" ? "Арендодатель" : "Арендатор";
   modal.querySelector("#profile-name").value = user.name;
   modal.querySelector("#profile-avatar").value = user.avatar || "";
 
@@ -73,23 +76,27 @@ const prepareValidation = () => {
 };
 
 const submitProfileForm = async (form) => {
-  if (!validateForm(form, validationSettings)) {
+  if (activeProfileModal.dataset.pending === "true" || !validateForm(form, validationSettings)) {
     return;
   }
 
   const submittedModal = activeProfileModal;
   const submitButton = form.querySelector(".profile-form__submit");
+  const logoutButton = submittedModal.querySelector("[data-profile-logout]");
   const updatedUser = {
     name: form.elements.name.value.trim(),
     avatar: form.elements.avatar.value.trim(),
   };
 
+  submittedModal.dataset.pending = "true";
   submitButton.disabled = true;
+  logoutButton.disabled = true;
 
   try {
     await handleSave?.(updatedUser);
 
     if (activeProfileModal === submittedModal) {
+      submittedModal.dataset.pending = "false";
       closeProfileModal();
     }
   } catch (error) {
@@ -97,8 +104,33 @@ const submitProfileForm = async (form) => {
       const message = submittedModal.querySelector(".profile-modal__message");
       message.textContent = error instanceof Error ? error.message : String(error);
       message.hidden = false;
-      submitButton.disabled = false;
     }
+  } finally {
+    delete submittedModal.dataset.pending;
+    submitButton.disabled = false;
+    logoutButton.disabled = false;
+  }
+};
+
+const logout = async () => {
+  const submittedModal = activeProfileModal;
+  if (submittedModal.dataset.pending === "true") {
+    return;
+  }
+  const buttons = submittedModal.querySelectorAll(".profile-modal__actions button");
+  submittedModal.dataset.pending = "true";
+  buttons.forEach((button) => { button.disabled = true; });
+  try {
+    await handleLogout?.();
+    submittedModal.dataset.pending = "false";
+    closeProfileModal();
+  } catch (error) {
+    const message = submittedModal.querySelector(".profile-modal__message");
+    message.textContent = error instanceof Error ? error.message : String(error);
+    message.hidden = false;
+  } finally {
+    delete submittedModal.dataset.pending;
+    buttons.forEach((button) => { button.disabled = false; });
   }
 };
 
@@ -110,8 +142,7 @@ const setProfileModalListeners = () => {
     }
 
     if (event.target.closest("[data-profile-logout]")) {
-      handleLogout?.();
-      closeProfileModal();
+      logout();
     }
   });
 
@@ -142,7 +173,7 @@ export const openProfileModal = ({ user, onSave, onLogout, onBeforeOpen } = {}) 
 };
 
 export const closeProfileModal = () => {
-  if (!activeProfileModal) {
+  if (!activeProfileModal || activeProfileModal.dataset.pending === "true") {
     return;
   }
 

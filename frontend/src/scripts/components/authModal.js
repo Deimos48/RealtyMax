@@ -24,7 +24,6 @@ const getAuthModalTemplate = (isLoginMode) => `
         <p class="auth-modal__subtitle">${isLoginMode ? "Войдите в свой аккаунт" : "Создайте новый аккаунт"}</p>
       </div>
 
-      <p class="auth-modal__notice">Демонстрационная форма. Серверная авторизация пока не подключена, введённые данные не сохраняются.</p>
       <p class="auth-modal__message" data-auth-message role="status"></p>
 
       <form class="auth-form" novalidate>
@@ -52,7 +51,7 @@ const getAuthModalTemplate = (isLoginMode) => `
           <label for="auth-email">Email</label>
           <div class="auth-form__input-wrap">
             <span class="auth-form__icon" aria-hidden="true">@</span>
-            <input class="auth-form__input" id="auth-email" type="email" name="email" placeholder="example@mail.com" autocomplete="email" required data-error-message="Введите email в формате example@mail.com.">
+            <input class="auth-form__input" id="auth-email" type="email" name="email" placeholder="example@mail.com" autocomplete="email" required maxlength="254" data-error-message="Введите email в формате example@mail.com.">
           </div>
           <span class="auth-form__error" id="auth-email-error"></span>
         </div>
@@ -61,7 +60,7 @@ const getAuthModalTemplate = (isLoginMode) => `
           <label for="auth-password">Пароль</label>
           <div class="auth-form__input-wrap">
             <span class="auth-form__icon" aria-hidden="true">🔒</span>
-            <input class="auth-form__input" id="auth-password" type="password" name="password" placeholder="Введите пароль" autocomplete="${isLoginMode ? "current-password" : "new-password"}" required minlength="8">
+            <input class="auth-form__input" id="auth-password" type="password" name="password" placeholder="Введите пароль" autocomplete="${isLoginMode ? "current-password" : "new-password"}" required minlength="8" maxlength="128">
             <button class="auth-form__toggle-password" type="button" data-password-toggle aria-label="Показать пароль">👁</button>
           </div>
           <span class="auth-form__error" id="auth-password-error"></span>
@@ -106,6 +105,9 @@ const prepareValidation = () => {
 };
 
 const switchAuthMode = () => {
+  if (activeAuthModal.dataset.pending === "true") {
+    return;
+  }
   const nextModeIsLogin = activeAuthModal.dataset.mode !== "login";
 
   activeAuthModal.dataset.mode = nextModeIsLogin ? "login" : "register";
@@ -124,7 +126,7 @@ const togglePasswordVisibility = (button) => {
 };
 
 const submitAuthForm = async (form) => {
-  if (!validateForm(form, validationSettings)) {
+  if (activeAuthModal.dataset.pending === "true" || !validateForm(form, validationSettings)) {
     return;
   }
 
@@ -142,14 +144,18 @@ const submitAuthForm = async (form) => {
 
   const submitButton = form.querySelector(".auth-form__submit");
   const defaultButtonText = submitButton.textContent;
+  const onLogin = handleLogin;
+  const onSubmit = handleSubmitRequest;
+  submittedModal.dataset.pending = "true";
   submitButton.textContent = "Отправляем...";
   submitButton.disabled = true;
 
   try {
-    const profile = await handleSubmitRequest({ mode, user });
+    const profile = await onSubmit({ mode, user });
 
+    onLogin?.(profile);
     if (activeAuthModal === submittedModal) {
-      handleLogin?.(profile);
+      submittedModal.dataset.pending = "false";
       closeAuthModal();
     }
   } catch (error) {
@@ -158,6 +164,8 @@ const submitAuthForm = async (form) => {
       submitButton.textContent = defaultButtonText;
       submitButton.disabled = false;
     }
+  } finally {
+    delete submittedModal.dataset.pending;
   }
 };
 
@@ -202,7 +210,7 @@ export const openAuthModal = ({ isLoginMode = true, onLogin, onSubmit, onBeforeO
 };
 
 export const closeAuthModal = () => {
-  if (!activeAuthModal) {
+  if (!activeAuthModal || activeAuthModal.dataset.pending === "true") {
     return;
   }
 
