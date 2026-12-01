@@ -25,10 +25,11 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Run node scripts/init-env.mjs}
       USER_DB_PASSWORD: ${USER_DB_PASSWORD:?Run node scripts/init-env.mjs}
       PROPERTY_DB_PASSWORD: ${PROPERTY_DB_PASSWORD:?Run node scripts/init-env.mjs}
+      RENTAL_DB_PASSWORD: ${RENTAL_DB_PASSWORD:?Run node scripts/init-env.mjs}
     volumes:
       - ./database/init:/init:ro
     entrypoint: ["/bin/sh", "-ec"]
-    command: ["sh /init/01-users.sh && sh /init/02-properties.sh"]
+    command: ["sh /init/01-users.sh && sh /init/02-properties.sh && sh /init/03-rentals.sh"]
     depends_on:
       postgres:
         condition: service_healthy
@@ -99,6 +100,35 @@ services:
       start_period: 5s
     restart: unless-stopped
 
+  rental-service:
+    build: ./services/rental-service
+    environment:
+      PORT: "4003"
+      DB_HOST: postgres
+      DB_PORT: "5432"
+      DB_NAME: rentals_db
+      DB_USER: rentals_app
+      DB_PASSWORD: ${RENTAL_DB_PASSWORD:?Run node scripts/init-env.mjs}
+      JWT_SECRET: ${JWT_SECRET:?Run node scripts/init-env.mjs}
+      USER_SERVICE_URL: http://user-service:4001
+      PROPERTY_SERVICE_URL: http://property-service:4002
+    depends_on:
+      database-init:
+        condition: service_completed_successfully
+      user-service:
+        condition: service_healthy
+      property-service:
+        condition: service_healthy
+    networks:
+      - app-net
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4003/api/rentals/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 5s
+    restart: unless-stopped
+
   gateway:
     build:
       context: .
@@ -109,6 +139,8 @@ services:
       user-service:
         condition: service_healthy
       property-service:
+        condition: service_healthy
+      rental-service:
         condition: service_healthy
     networks:
       - app-net

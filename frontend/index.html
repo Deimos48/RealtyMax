@@ -24,6 +24,7 @@
         <nav class="main-nav" aria-label="Основная навигация">
           <a href="#properties">Объекты</a>
           <a href="#my-properties" id="my-properties-link" hidden>Мои объявления</a>
+          <a href="#rental-applications" id="rental-applications-link" hidden>Мои заявки</a>
           <a href="#about">О сервисе</a>
           <a href="#how-it-works">Как арендовать</a>
         </nav>
@@ -144,6 +145,21 @@
         </div>
       </section>
 
+      <section class="section section-muted" id="rental-applications" hidden>
+        <div class="container">
+          <div class="owner-heading">
+            <div>
+              <h2 id="rental-heading">Мои заявки</h2>
+              <p id="rental-description">Отслеживайте решения по вашим заявкам на аренду.</p>
+            </div>
+            <button type="button" class="button button-muted" id="refresh-rentals">Обновить</button>
+          </div>
+          <p class="catalog-notice" id="rental-notice" role="status" hidden></p>
+          <div class="rental-list" id="rental-list"></div>
+          <p class="empty-state" id="rental-empty" hidden>У вас пока нет заявок на аренду.</p>
+        </div>
+      </section>
+
       <section class="section" id="about">
         <div class="container about-layout">
           <div>
@@ -157,6 +173,7 @@
               <li>Поиск по городу, району, типу, цене и количеству комнат</li>
               <li>Регистрация и личный профиль пользователя</li>
               <li>Размещение и редактирование объявлений арендодателями</li>
+              <li>Подача заявок на аренду и рассмотрение их арендодателями</li>
             </ul>
           </div>
 
@@ -173,7 +190,7 @@
         <div class="container">
           <div class="section-heading">
             <h2>Как арендовать жильё</h2>
-            <p>Планируемый сценарий работы сервиса</p>
+            <p>Три шага от поиска жилья до одобрения заявки</p>
           </div>
           <div class="contact-grid">
             <article class="contact-card">

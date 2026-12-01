@@ -18,6 +18,15 @@ export function createPropertyController(model, cache) {
       res.set("X-Cache", result.status).json({ property: result.data });
     },
 
+    async getForRental(req, res) {
+      const id = validatePropertyId(req.params.id);
+      const property = await model.findForRental(id);
+      if (!property || (property.status !== "published" && property.ownerId !== req.auth.userId)) {
+        throw notFound();
+      }
+      res.json({ property });
+    },
+
     async listMine(req, res) {
       const properties = await model.listOwned(req.auth.userId);
       res.json({ properties });

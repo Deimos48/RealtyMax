@@ -1,0 +1,149 @@
+.rental-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.rental-card {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 22px;
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: 0 8px 20px rgba(15, 23, 42, 0.06);
+}
+
+.rental-card__header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 14px;
+}
+
+.rental-card__header h3 {
+  margin: 0 0 6px;
+  font-size: 1.15rem;
+  overflow-wrap: anywhere;
+}
+
+.rental-card__header p {
+  margin: 0;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.rental-status {
+  flex-shrink: 0;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: #e2e8f0;
+  color: #475569;
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.rental-status[data-status="pending"] {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.rental-status[data-status="approved"] {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.rental-status[data-status="rejected"] {
+  background: #fee2e2;
+  color: #b91c1c;
+}
+
+.rental-card__details {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 14px;
+  background: #f8fafc;
+  border-radius: var(--radius);
+}
+
+.rental-card__details dt {
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+
+.rental-card__details dd {
+  margin: 3px 0 0;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.rental-card__message {
+  padding: 12px 14px;
+  background: var(--surface-soft);
+  border-radius: var(--radius);
+}
+
+.rental-card__message strong {
+  font-size: 0.88rem;
+}
+
+.rental-card__message p {
+  margin: 6px 0 0;
+  color: var(--muted);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.rental-card__note {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.rental-card__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: auto;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.rental-form-modal {
+  width: min(100%, 560px);
+}
+
+.rental-form__property {
+  display: grid;
+  gap: 4px;
+  margin-bottom: 20px;
+  padding: 16px;
+  background: var(--surface-soft);
+  border-radius: var(--radius);
+  overflow-wrap: anywhere;
+}
+
+.rental-form__property span {
+  color: var(--muted);
+}
+
+.rental-form__property b {
+  color: var(--primary);
+}
+
+@media (max-width: 820px) {
+  .rental-list { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 480px) {
+  .rental-card__header {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .rental-card__details { grid-template-columns: 1fr; }
+  .rental-card__actions .button { flex: 1 1 100%; }
+}

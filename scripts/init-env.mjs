@@ -7,6 +7,7 @@ const defaults = {
   POSTGRES_PASSWORD: secret,
   USER_DB_PASSWORD: secret,
   PROPERTY_DB_PASSWORD: secret,
+  RENTAL_DB_PASSWORD: secret,
   JWT_SECRET: secret,
   HTTP_PORT: () => "8080",
   COOKIE_SECURE: () => "false",

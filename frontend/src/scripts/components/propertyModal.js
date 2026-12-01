@@ -1,6 +1,17 @@
 import { formatRent } from "./format.js";
 
-export const createPropertyModal = (property) => {
+export function updatePropertyRentalAction(modal, action) {
+  const button = modal.querySelector("[data-rental-action]");
+  button.textContent = action.label;
+  button.disabled = action.disabled;
+  button.classList.toggle("button-disabled", action.disabled);
+  button.dataset.rentalAction = action.action;
+  modal.querySelector(".modal__availability-note").textContent = action.note;
+}
+
+export const createPropertyModal = (property, rentalAction = {
+  label: "Подать заявку на аренду", disabled: true, note: "", action: "",
+}, onRentalAction) => {
   const modal = document.createElement("div");
   modal.className = "modal is-open";
   modal.setAttribute("role", "dialog");
@@ -54,7 +65,7 @@ export const createPropertyModal = (property) => {
 
         <p class="modal__availability-note"></p>
         <div class="modal__actions">
-          <button class="button button-primary button-disabled" type="button" disabled>Подать заявку на аренду</button>
+          <button class="button button-primary" type="button" data-rental-action>Подать заявку на аренду</button>
           <button class="button modal__secondary-button" type="button" data-property-modal-close>Закрыть</button>
         </div>
       </div>
@@ -67,9 +78,11 @@ export const createPropertyModal = (property) => {
   image.addEventListener("error", () => {
     image.src = "/images/property-placeholder.svg";
   }, { once: true });
-  modal.querySelector(".modal__availability-note").textContent = property.isDemo
-    ? "Это демонстрационное объявление без арендодателя."
-    : "Подача заявок будет доступна после подключения Rental Service.";
+  updatePropertyRentalAction(modal, rentalAction);
+  const rentalButton = modal.querySelector("[data-rental-action]");
+  rentalButton.addEventListener("click", () => {
+    if (!rentalButton.disabled) onRentalAction?.(rentalButton.dataset.rentalAction);
+  });
 
   const fields = {
     type: property.type,
@@ -101,14 +114,14 @@ export const createPropertyModal = (property) => {
   return modal;
 };
 
-export const openPropertyModal = ({ property, onBeforeOpen }) => {
+export const openPropertyModal = ({ property, rentalAction, onRentalAction, onBeforeOpen }) => {
   if (!property) {
     return null;
   }
 
   onBeforeOpen?.();
 
-  const modal = createPropertyModal(property);
+  const modal = createPropertyModal(property, rentalAction, onRentalAction);
   document.body.append(modal);
   document.body.classList.add("modal-lock");
   modal.querySelector(".modal__close").focus();

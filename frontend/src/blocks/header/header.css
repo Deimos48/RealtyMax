@@ -46,7 +46,7 @@
   background: var(--text);
 }
 
-@media (max-width: 1080px) {
+@media (max-width: 1180px) {
   .nav-toggle { display: inline-block; order: 3; }
 
   .main-nav {

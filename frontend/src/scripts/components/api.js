@@ -72,3 +72,19 @@ export const createProperty = (body) =>
 export const updateProperty = (id, body) =>
   request("/api/properties/" + encodeURIComponent(id), { method: "PATCH", body })
     .then((data) => data.property);
+
+export const getRentalAvailability = (propertyId) =>
+  request("/api/rentals/availability/" + encodeURIComponent(propertyId));
+
+export const getMyRentals = () =>
+  request("/api/rentals/my").then((data) => data.rentals);
+
+export const getIncomingRentals = () =>
+  request("/api/rentals/incoming").then((data) => data.rentals);
+
+export const createRental = (body) =>
+  request("/api/rentals", { method: "POST", body }).then((data) => data.rental);
+
+export const changeRentalStatus = (id, status) =>
+  request("/api/rentals/" + encodeURIComponent(id) + "/status", { method: "PATCH", body: { status } })
+    .then((data) => data.rental);

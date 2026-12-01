@@ -101,6 +101,23 @@ test("Изменение в модели ограничено идентифик
   assert.match(calls[0].sql, /status = \$3, monthly_rent = \$4/);
 });
 
+test("Внутренний запрос Rental Service читает актуальное состояние объекта из PostgreSQL", async () => {
+  const id = randomUUID();
+  const property = { id, ownerId: randomUUID(), status: "archived" };
+  const calls = [];
+  const model = createPropertyModel({
+    async query(sql, params) {
+      calls.push({ sql, params });
+      return { rows: [property] };
+    },
+  });
+  assert.equal(await model.findForRental(id), property);
+  assert.deepEqual(calls[0].params, [id]);
+  assert.match(calls[0].sql, /owner_id AS "ownerId"/);
+  assert.match(calls[0].sql, /FROM properties WHERE id = \$1/);
+  assert.ok(!calls[0].sql.includes("status = 'published'"));
+});
+
 test("Redis-кеш различает фильтры, повторно выдаёт результат и соблюдает TTL", async () => {
   const redis = new MemoryRedis();
   const cache = createCatalogCache(redis, 60);

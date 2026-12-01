@@ -3,7 +3,7 @@ import cookieParser from "cookie-parser";
 import { createPropertyController } from "./controllers/propertyController.js";
 import { createPropertyRoutes } from "./routes/propertyRoutes.js";
 import { createAuth } from "./middleware/auth.js";
-import { AppError, errorHandler } from "./errors.js";
+import { AppError, asyncHandler, errorHandler } from "./errors.js";
 
 export function createApp({ model, cache, checkDatabase, config }) {
   const app = express();
@@ -23,6 +23,9 @@ export function createApp({ model, cache, checkDatabase, config }) {
   });
   app.use(express.json({ limit: "16kb" }));
   app.use(cookieParser());
+
+  // Внутренний контракт для Rental Service: gateway этот путь не публикует.
+  app.get("/internal/properties/:id", auth.requireAuth, asyncHandler(controller.getForRental));
 
   app.get("/api/properties/health", async (req, res) => {
     const redisStatus = cache.isAvailable() ? "ok" : "unavailable";

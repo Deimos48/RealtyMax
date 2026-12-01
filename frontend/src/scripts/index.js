@@ -1,15 +1,18 @@
 import {
   getCatalogData, getPropertyById, getMyProperties, createProperty, updateProperty,
   loginUser, registerUser, getCurrentUser, updateUserProfile, logoutUser,
+  getRentalAvailability, getMyRentals, getIncomingRentals, createRental, changeRentalStatus,
 } from "./components/api.js";
 import { renderProperties, setPropertyCardListeners } from "./components/cards.js";
 import { setSearchListeners } from "./components/search.js";
-import { closePropertyModal, openPropertyModal } from "./components/propertyModal.js";
+import { closePropertyModal, openPropertyModal, updatePropertyRentalAction } from "./components/propertyModal.js";
 import { closeAuthModal, openAuthModal } from "./components/authModal.js";
 import { closeProfileModal, openProfileModal } from "./components/profileModal.js";
 import { setNavigationListeners } from "./components/navigation.js";
 import { renderOwnerProperties, setOwnerPropertyListeners } from "./components/propertyManagement.js";
 import { closePropertyFormModal, openPropertyFormModal } from "./components/propertyFormModal.js";
+import { getRentalAction, renderRentalApplications, setRentalApplicationListeners } from "./components/rentalManagement.js";
+import { closeRentalFormModal, openRentalFormModal } from "./components/rentalFormModal.js";
 
 const propertyList = document.querySelector("#property-list");
 const emptyState = document.querySelector("#empty-state");
@@ -28,15 +31,29 @@ const ownerEmpty = document.querySelector("#owner-empty");
 const ownerNotice = document.querySelector("#owner-notice");
 const newPropertyButton = document.querySelector("#new-property");
 
+const rentalPanel = document.querySelector("#rental-applications");
+const rentalLink = document.querySelector("#rental-applications-link");
+const rentalHeading = document.querySelector("#rental-heading");
+const rentalDescription = document.querySelector("#rental-description");
+const rentalList = document.querySelector("#rental-list");
+const rentalEmpty = document.querySelector("#rental-empty");
+const rentalNotice = document.querySelector("#rental-notice");
+const refreshRentalsButton = document.querySelector("#refresh-rentals");
+
 let activePropertyModal = null;
+let activeProperty = null;
+let activeRentalAvailability = {};
 let currentUser = null;
 let currentProperties = [];
 let currentFilters = {};
 let nextOffset = null;
 let ownerProperties = [];
+let rentalApplications = [];
 let catalogRequest = 0;
 let detailRequest = 0;
 let ownerRequest = 0;
+let rentalRequest = 0;
+let rentalMutationPending = false;
 
 function showNotice(element, message = "", kind = "info") {
   element.textContent = message;
@@ -78,6 +95,33 @@ function resetOwnerPanel() {
   showNotice(ownerNotice);
 }
 
+function resetRentalPanel() {
+  rentalRequest++;
+  rentalMutationPending = false;
+  rentalApplications = [];
+  rentalPanel.hidden = true;
+  rentalLink.hidden = true;
+  rentalList.replaceChildren();
+  rentalEmpty.hidden = true;
+  refreshRentalsButton.disabled = false;
+  showNotice(rentalNotice);
+}
+
+function rentalActionFor(property) {
+  const related = rentalApplications.filter((rental) => rental.propertyId === property.id);
+  return getRentalAction(property, currentUser, {
+    ...activeRentalAvailability,
+    hasApproved: activeRentalAvailability.hasApproved || related.some((rental) => rental.status === "approved"),
+    hasPending: currentUser?.role === "tenant" && related.some((rental) => rental.status === "pending"),
+  });
+}
+
+function syncPropertyRentalAction() {
+  if (activePropertyModal && activeProperty) {
+    updatePropertyRentalAction(activePropertyModal, rentalActionFor(activeProperty));
+  }
+}
+
 function saveUser(user) {
   const previousId = currentUser?.id;
   const previousRole = currentUser?.role;
@@ -94,13 +138,30 @@ function saveUser(user) {
   } else {
     resetOwnerPanel();
   }
+
+  if (previousId !== user.id || previousRole !== user.role) {
+    resetRentalPanel();
+    const landlord = user.role === "landlord";
+    rentalHeading.textContent = landlord ? "Входящие заявки" : "Мои заявки";
+    rentalLink.textContent = rentalHeading.textContent;
+    rentalDescription.textContent = landlord
+      ? "Рассматривайте заявки арендаторов по вашим объявлениям."
+      : "Отслеживайте решения по вашим заявкам на аренду.";
+    rentalPanel.hidden = false;
+    rentalLink.hidden = false;
+    void loadRentalApplications();
+  }
+  syncPropertyRentalAction();
 }
 
 function clearUser() {
   currentUser = null;
   renderAuthButton();
   resetOwnerPanel();
+  resetRentalPanel();
   closePropertyFormModal();
+  closeRentalFormModal();
+  syncPropertyRentalAction();
 }
 
 async function initializeUser() {
@@ -114,6 +175,8 @@ async function initializeUser() {
 
 function closeActivePropertyModal() {
   activePropertyModal = closePropertyModal(activePropertyModal);
+  activeProperty = null;
+  activeRentalAvailability = {};
 }
 
 function closeAllModals() {
@@ -122,6 +185,7 @@ function closeAllModals() {
   closeAuthModal();
   closeProfileModal();
   closePropertyFormModal();
+  closeRentalFormModal();
 }
 
 function hasPendingModal() {
@@ -189,7 +253,19 @@ async function openDetailsModal(propertyId, button) {
     const property = await getPropertyById(propertyId);
     if (requestId !== detailRequest || hasPendingModal()) return;
     closeAllModals();
-    activePropertyModal = openPropertyModal({ property });
+    activeProperty = property;
+    activeRentalAvailability = { checking: !property.isDemo && Boolean(property.ownerId) };
+    activePropertyModal = openPropertyModal({
+      property,
+      rentalAction: rentalActionFor(property),
+      onRentalAction: (action) => {
+        if (action === "login") openLoginModal();
+        if (action === "apply") openTenantRentalForm(property);
+      },
+    });
+    if (activeRentalAvailability.checking) {
+      void refreshPropertyAvailability(property.id, activePropertyModal);
+    }
   } catch (error) {
     if (requestId === detailRequest) {
       showNotice(catalogNotice, error.message, "error");
@@ -197,6 +273,110 @@ async function openDetailsModal(propertyId, button) {
     }
   } finally {
     button.disabled = false;
+  }
+}
+
+async function refreshPropertyAvailability(propertyId, modal) {
+  try {
+    const availability = await getRentalAvailability(propertyId);
+    if (modal !== activePropertyModal) return;
+    if (typeof availability.hasApproved !== "boolean") throw new Error("Некорректный ответ.");
+    activeRentalAvailability = { hasApproved: availability.hasApproved };
+  } catch {
+    if (modal !== activePropertyModal) return;
+    activeRentalAvailability = { unknown: true };
+  }
+  syncPropertyRentalAction();
+}
+
+async function loadRentalApplications() {
+  if (!currentUser) return;
+  const { id, role } = currentUser;
+  const requestId = ++rentalRequest;
+  refreshRentalsButton.disabled = true;
+  rentalList.replaceChildren();
+  rentalEmpty.hidden = false;
+  rentalEmpty.textContent = "Загружаем заявки...";
+
+  try {
+    const rentals = await (role === "landlord" ? getIncomingRentals() : getMyRentals());
+    if (requestId !== rentalRequest || currentUser?.id !== id) return;
+    if (!Array.isArray(rentals)) throw new Error("Получен неожиданный ответ сервера.");
+    rentalApplications = rentals;
+    renderRentalApplications(rentalList, rentalEmpty, rentals, role);
+    syncPropertyRentalAction();
+  } catch (error) {
+    if (requestId !== rentalRequest) return;
+    if (error.status === 401) {
+      clearUser();
+      return;
+    }
+    rentalEmpty.textContent = "Не удалось загрузить заявки. " + error.message;
+  } finally {
+    if (requestId === rentalRequest) refreshRentalsButton.disabled = false;
+  }
+}
+
+function openTenantRentalForm(property) {
+  if (currentUser?.role !== "tenant" || hasPendingModal()) return;
+  const actorId = currentUser.id;
+  openRentalFormModal({
+    property,
+    onBeforeOpen: closeAllModals,
+    onSave: async (payload) => {
+      try {
+        const rental = await createRental(payload);
+        if (currentUser?.id === actorId) {
+          rentalApplications = [rental, ...rentalApplications.filter((item) => item.id !== rental.id)];
+          showNotice(rentalNotice, "Заявка отправлена арендодателю.", "success");
+          void loadRentalApplications();
+        }
+      } catch (error) {
+        if (error.status === 401) clearUser();
+        else if (error.status === 409) void loadRentalApplications();
+        throw error;
+      }
+    },
+    onSaved: () => {
+      if (currentUser?.id === actorId) rentalPanel.scrollIntoView({ behavior: "smooth", block: "start" });
+    },
+  });
+}
+
+async function changeApplicationStatus(id, status) {
+  if (!currentUser || rentalMutationPending) return;
+  if (status === "approved" &&
+      !window.confirm("Одобрить заявку? Остальные ожидающие заявки на этот объект будут отклонены.")) return;
+  const actorId = currentUser.id;
+  rentalMutationPending = true;
+  const buttons = rentalList.querySelectorAll("[data-rental-status]");
+  for (const button of buttons) button.disabled = true;
+  showNotice(rentalNotice);
+
+  try {
+    const rental = await changeRentalStatus(id, status);
+    if (currentUser?.id !== actorId) return;
+    if (activeProperty?.id === rental.propertyId && status === "approved") {
+      activeRentalAvailability = { hasApproved: true };
+      syncPropertyRentalAction();
+    }
+    const messages = {
+      approved: "Заявка одобрена. Остальные ожидающие заявки на объект отклонены.",
+      rejected: "Заявка отклонена.",
+      cancelled: "Заявка отменена.",
+    };
+    showNotice(rentalNotice, messages[status], "success");
+    void loadRentalApplications();
+  } catch (error) {
+    if (currentUser?.id !== actorId) return;
+    if (error.status === 401) clearUser();
+    else {
+      showNotice(rentalNotice, error.message, "error");
+      if (error.status === 409) void loadRentalApplications();
+    }
+  } finally {
+    if (currentUser?.id === actorId) rentalMutationPending = false;
+    for (const button of buttons) button.disabled = false;
   }
 }
 
@@ -271,6 +451,16 @@ async function togglePublication(propertyId, button) {
 const processAuthRequest = ({ mode, user }) =>
   mode === "register" ? registerUser(user) : loginUser(user);
 
+function openLoginModal() {
+  if (hasPendingModal()) return;
+  openAuthModal({
+    isLoginMode: true,
+    onLogin: saveUser,
+    onSubmit: processAuthRequest,
+    onBeforeOpen: closeAllModals,
+  });
+}
+
 function openCurrentUserProfile() {
   openProfileModal({
     user: currentUser,
@@ -302,6 +492,8 @@ setOwnerPropertyListeners(ownerList, {
 });
 newPropertyButton.addEventListener("click", () => openOwnerForm());
 loadMoreButton.addEventListener("click", () => loadCatalog(currentFilters, { append: true }));
+setRentalApplicationListeners(rentalList, changeApplicationStatus);
+refreshRentalsButton.addEventListener("click", () => loadRentalApplications());
 
 authOpenButton.addEventListener("click", () => {
   if (hasPendingModal()) return;
@@ -310,12 +502,7 @@ authOpenButton.addEventListener("click", () => {
     return;
   }
 
-  openAuthModal({
-    isLoginMode: true,
-    onLogin: saveUser,
-    onSubmit: processAuthRequest,
-    onBeforeOpen: closeAllModals,
-  });
+  openLoginModal();
 });
 
 document.addEventListener("click", (event) => {

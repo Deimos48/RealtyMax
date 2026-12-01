@@ -64,6 +64,17 @@ export function createPropertyModel(pool) {
       return rows[0] || null;
     },
 
+    async findForRental(id) {
+      // Rental Service получает актуальные условия непосредственно из БД, без кеша.
+      const { rows } = await pool.query(
+        `SELECT id, owner_id AS "ownerId", title, location, monthly_rent AS "monthlyRent",
+                status, is_demo AS "isDemo"
+         FROM properties WHERE id = $1`,
+        [id],
+      );
+      return rows[0] || null;
+    },
+
     async listOwned(ownerId) {
       const { rows } = await pool.query(
         `SELECT ${publicFields} FROM properties
