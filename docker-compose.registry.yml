@@ -1,0 +1,10 @@
+# Дополнительная конфигурация для запуска образов, опубликованных в GHCR.
+services:
+  gateway:
+    image: ${REALTYMAX_IMAGE_PREFIX:?Set REALTYMAX_IMAGE_PREFIX}-gateway:${REALTYMAX_IMAGE_TAG:-latest}
+  user-service:
+    image: ${REALTYMAX_IMAGE_PREFIX:?Set REALTYMAX_IMAGE_PREFIX}-user-service:${REALTYMAX_IMAGE_TAG:-latest}
+  property-service:
+    image: ${REALTYMAX_IMAGE_PREFIX:?Set REALTYMAX_IMAGE_PREFIX}-property-service:${REALTYMAX_IMAGE_TAG:-latest}
+  rental-service:
+    image: ${REALTYMAX_IMAGE_PREFIX:?Set REALTYMAX_IMAGE_PREFIX}-rental-service:${REALTYMAX_IMAGE_TAG:-latest}

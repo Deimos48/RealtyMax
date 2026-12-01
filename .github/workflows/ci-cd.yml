@@ -1,0 +1,188 @@
+name: RealtyMax CI/CD
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      publish_images:
+        description: Publish tested Docker images to GitHub Container Registry
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  verify:
+    name: Tests and Docker integration
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      CI: "true"
+      COMPOSE_PROJECT_NAME: realtymax-ci-${{ github.run_id }}-${{ github.run_attempt }}
+      HTTP_PORT: "18080"
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: "**/package-lock.json"
+
+      - name: Install dependencies
+        id: dependencies
+        run: |
+          npm ci --prefix frontend --no-audit --no-fund
+          npm ci --prefix services/user-service --no-audit --no-fund
+          npm ci --prefix services/rental-service --no-audit --no-fund
+          if [ -f services/property-service/package-lock.json ]; then
+            npm ci --prefix services/property-service --no-audit --no-fund
+          else
+            echo "::warning::Property Service lockfile is missing; generating it for this run."
+            npm install --prefix services/property-service --no-audit --no-fund
+            echo "property_lock_generated=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Save generated Property Service lockfile
+        if: steps.dependencies.outputs.property_lock_generated == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: property-service-lockfile
+          path: services/property-service/package-lock.json
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Test frontend
+        run: npm --prefix frontend test
+
+      - name: Test User Service
+        run: npm --prefix services/user-service test
+
+      - name: Test Property Service
+        run: npm --prefix services/property-service test
+
+      - name: Test Rental Service
+        run: npm --prefix services/rental-service test
+
+      - name: Test interservice contracts
+        run: node scripts/test-workflow.mjs
+
+      - name: Build frontend
+        run: npm --prefix frontend run build
+
+      - name: Initialize isolated test environment
+        run: |
+          node scripts/init-env.mjs
+          docker compose config --quiet
+
+      - name: Build and start Docker stack
+        run: |
+          docker compose up -d --build
+          docker compose ps -a
+
+      - name: Test real workflow through Nginx
+        env:
+          REALTYMAX_E2E_TEST: "1"
+          REALTYMAX_TEST_URL: http://127.0.0.1:18080
+        run: node scripts/test-docker-workflow.mjs
+
+      - name: Test User Service with PostgreSQL
+        run: docker compose exec -T user-service npm run test:db
+
+      - name: Test Property Service with PostgreSQL and Redis
+        run: docker compose exec -T property-service npm run test:db
+
+      - name: Test Rental Service with PostgreSQL
+        run: docker compose exec -T rental-service npm run test:db
+
+      - name: Save tested application images
+        if: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.publish_images }}
+        run: |
+          images=()
+          for service in gateway user-service property-service rental-service; do
+            image_id="$(docker compose images -q "$service")"
+            test -n "$image_id"
+            tag="realtymax-tested-${service}:${GITHUB_SHA}"
+            docker tag "$image_id" "$tag"
+            images+=("$tag")
+          done
+          docker save "${images[@]}" | gzip -1 > "$RUNNER_TEMP/realtymax-images.tar.gz"
+
+      - name: Upload tested images
+        if: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.publish_images }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: realtymax-tested-images
+          path: ${{ runner.temp }}/realtymax-images.tar.gz
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1
+
+      - name: Docker logs on failure
+        if: failure()
+        run: |
+          if [ -f .env ]; then
+            docker compose ps -a || true
+            docker compose logs --no-color --tail=150 || true
+          fi
+
+      - name: Stop isolated test stack
+        if: always()
+        run: |
+          if [ -f .env ]; then
+            docker compose down -v --remove-orphans
+          fi
+
+  publish:
+    name: Deliver tested Docker images
+    needs: verify
+    if: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.publish_images }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      actions: read
+      packages: write
+
+    steps:
+      - name: Download tested images
+        uses: actions/download-artifact@v4
+        with:
+          name: realtymax-tested-images
+          path: ${{ runner.temp }}
+
+      - name: Load verified Docker images
+        run: docker load --input "$RUNNER_TEMP/realtymax-images.tar.gz"
+
+      - name: Publish to GitHub Container Registry
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GHCR_USER: ${{ github.actor }}
+        run: |
+          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_USER" --password-stdin
+          prefix="ghcr.io/${GITHUB_REPOSITORY,,}"
+          for service in gateway user-service property-service rental-service; do
+            source="realtymax-tested-${service}:${GITHUB_SHA}"
+            target="${prefix}-${service}"
+            docker tag "$source" "$target:sha-${GITHUB_SHA}"
+            docker tag "$source" "$target:latest"
+            docker push "$target:sha-${GITHUB_SHA}"
+            docker push "$target:latest"
+          done
+
+      - name: Log out of the registry
+        if: always()
+        run: docker logout ghcr.io || true

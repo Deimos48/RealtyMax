@@ -11,7 +11,7 @@
 - Redis: кеширование публичного каталога и карточек объектов с инвалидированием после изменений.
 - Nginx и Docker Compose: клиентское приложение, API Gateway, контейнерное развертывание, независимые базы данных.
 
-Основной бизнес-процесс MVP реализован. Шесть демонстрационных объектов предназначены только для просмотра: у них нет владельцев. Подавать заявки можно на объявления, созданные зарегистрированными арендодателями. Настройка CI/CD будет выполнена на следующем этапе.
+Основной бизнес-процесс MVP реализован. Шесть демонстрационных объектов предназначены только для просмотра: у них нет владельцев. Подавать заявки можно на объявления, созданные зарегистрированными арендодателями. Добавлена конфигурация CI/CD в GitHub Actions для автоматических проверок, сборки и доставки Docker-образов.
 
 ## Архитектура
 
@@ -39,7 +39,7 @@ Rental Service синхронно взаимодействует с User Service
 - Серверная часть: Node.js, Express.js, REST API, JSON, JWT.
 - Хранение данных: PostgreSQL 16, Redis 7.
 - Инфраструктура: Nginx, Docker Compose, Git.
-- Следующий этап: GitHub Actions (CI/CD).
+- Автоматизация: GitHub Actions (CI/CD), GitHub Container Registry (GHCR).
 
 ## Структура репозитория
 
@@ -88,7 +88,10 @@ database/init/                 # Создание трёх баз PostgreSQL и 
 gateway/                       # Dockerfile и конфигурация Nginx
 scripts/init-env.mjs            # Создание и дополнение локального .env
 scripts/test-workflow.mjs       # Сквозной тест REST-контрактов
+scripts/test-docker-workflow.mjs # Сквозной тест реальных контейнеров через Nginx
 docker-compose.yml              # Сервисы, сеть и том PostgreSQL
+docker-compose.registry.yml     # Запуск опубликованных Docker-образов
+.github/workflows/ci-cd.yml      # Автоматические проверки и доставка образов
 .env.example                    # Пример конфигурации без секретов
 ```
 
@@ -308,3 +311,64 @@ docker compose exec postgres psql -U rentals_app -d rentals_db -c "SELECT id, pr
 ```
 
 Пароли и их хеши не нужно выводить при демонстрации проекта.
+
+## GitHub Actions CI/CD
+
+Workflow `.github/workflows/ci-cd.yml` запускается при push в ветку `main`, pull request в `main` и вручную через вкладку **Actions**. Используется GitHub-hosted runner с Ubuntu 24.04, Node.js 22 и Docker Compose.
+
+### CI — автоматическая проверка
+
+Задача `verify` выполняет:
+
+1. Установку зависимостей каждого компонента.
+2. Модульные тесты, тесты REST API и проверку межсервисных контрактов.
+3. Сборку frontend с Vite.
+4. Создание отдельного тестового `.env` со случайными секретами и развертывание всех контейнеров.
+5. Сквозной тест через реальный Nginx: регистрация, публикация, поиск, Redis MISS/HIT, подача и одобрение заявок, архивирование.
+6. Интеграционные тесты сервисов с PostgreSQL и Redis, включая конкурентную обработку заявок.
+
+Стенд запускается с уникальным именем Compose-проекта и портом 18080. По окончании проверки удаляются только его временные контейнеры и тома на runner. Пользовательская локальная база не используется. При ошибке workflow выводит журналы контейнеров.
+
+Если у Property Service ещё нет `package-lock.json`, CI создаст его для текущего запуска и сохранит артефакт `property-service-lockfile`. Скачайте его из результатов workflow, поместите файл в `services/property-service/package-lock.json` и добавьте в Git, чтобы последующие установки были воспроизводимыми.
+
+### CD — доставка Docker-образов
+
+При обычном push и pull request выполняется только CI. Для доставки образов откройте **Actions → RealtyMax CI/CD → Run workflow**, выберите ветку `main` и установите флаг `publish_images`.
+
+После успешной проверки задача `verify` сохраняет четыре собранных и протестированных образа в краткоживущий артефакт. Задача `publish` загружает именно эти образы и публикует их в GitHub Container Registry. Теги — `sha-<commit>` и `latest`. PostgreSQL и Redis используются из официальных образов, поэтому повторно не публикуются.
+
+Для публикации используется автоматически предоставляемый `GITHUB_TOKEN` с правом `packages: write` только в задаче доставки. Персональный токен для самого workflow, пароли БД и JWT-секрет в GitHub Secrets добавлять не требуется. `.env` и данные БД не входят в образы и артефакты.
+
+Для репозитория `Deimos48/RealtyMax` имена образов будут следующими:
+
+- `ghcr.io/deimos48/realtymax-gateway`
+- `ghcr.io/deimos48/realtymax-user-service`
+- `ghcr.io/deimos48/realtymax-property-service`
+- `ghcr.io/deimos48/realtymax-rental-service`
+
+Это Continuous Delivery: готовые образы доступны для развертывания. GitHub-hosted runner не является постоянным сервером приложения, а автоматическое развертывание на VPS или локальный компьютер не настроено.
+
+### Запуск GitHub Actions
+
+1. В настройках репозитория GitHub откройте **Settings → Actions → General** и убедитесь, что GitHub Actions и официальные действия разрешены.
+2. Добавьте workflow в Git, сделайте коммит и отправьте его в `main`.
+3. Откройте вкладку **Actions** и выберите запустившийся workflow.
+4. Проверьте результаты шагов. Для повторной проверки используйте **Run workflow** без флага публикации.
+
+Настройки прав `GITHUB_TOKEN` заданы в самом workflow; глобально предоставлять всем задачам права записи не нужно.
+
+### Развертывание из GHCR
+
+После успешной публикации можно запустить готовые образы без локальной сборки. Если пакеты приватные, предварительно авторизуйте Docker в GHCR с помощью токена, имеющего право чтения пакетов. Не сохраняйте токен в репозитории.
+
+Из корня проекта в PowerShell:
+
+```powershell
+node scripts/init-env.mjs
+$env:REALTYMAX_IMAGE_PREFIX = "ghcr.io/deimos48/realtymax"
+$env:REALTYMAX_IMAGE_TAG = "latest"
+docker compose -f docker-compose.yml -f docker-compose.registry.yml pull
+docker compose -f docker-compose.yml -f docker-compose.registry.yml up -d --no-build
+```
+
+Вместо `latest` можно указать тег `sha-<commit>` из результатов публикации для запуска конкретной версии. Локальный том PostgreSQL сохраняется; конфигурация registry изменяет только выбор образов приложения.
